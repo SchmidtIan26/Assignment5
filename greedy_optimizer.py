@@ -10,8 +10,19 @@ import time
 # ============================================================================
 # PART 1: PACKAGE PRIORITIZATION (Activity Selection)
 # ============================================================================
-
+def get_end_time(delivery):
+    return delivery['end']
 def maximize_deliveries(time_windows):
+    if not time_windows:
+        return []
+    sorted_windows = sorted(time_windows, key=get_end_time)
+    selected_windows = [sorted_windows[0]]
+    last_end_time = sorted_windows[0]['end']
+    for delivery in sorted_windows[1:]:
+        if delivery['start'] >= last_end_time:
+            selected_windows.append(delivery)
+            last_end_time = delivery['end']
+    return [d['delivery_id'] for d in selected_windows]
     """
     Schedule the maximum number of deliveries given time window constraints.
     
@@ -43,8 +54,41 @@ def maximize_deliveries(time_windows):
 # ============================================================================
 # PART 2: TRUCK LOADING (Fractional Knapsack)
 # ============================================================================
+def get_ratio(item_with_ratio):
+    return item_with_ratio[1]
+
+def sort_by_ratio(items_with_ratios):
+    return sorted(items_with_ratios, key=get_ratio, reverse=True)
 
 def optimize_truck_load(packages, weight_limit):
+    items_with_ratios = []
+    for package in packages:
+       if package['weight'] == 0:
+           continue
+       ratio = package['priority'] / package['weight']
+       items_with_ratios.append((package, ratio))
+    sorted_items = sort_by_ratio(items_with_ratios)
+    total_priority = 0
+    total_weight = 0
+    selected_packages = []
+    for package, ratio in sorted_items:
+        if total_weight >= weight_limit:
+            break
+        remaining_capacity = weight_limit - total_weight
+        if package['weight'] <= remaining_capacity:
+            selected_packages.append({'package_id': package['package_id'], 'fraction': 1})
+            total_priority += package['priority']
+            total_weight += package['weight']
+        else:
+            fraction = remaining_capacity / package['weight']
+            selected_packages.append({'package_id': package['package_id'], 'fraction': fraction})
+            total_priority += package['priority'] * fraction
+            total_weight += remaining_capacity
+    return {
+        'total_priority': total_priority,
+        'total_weight': total_weight,
+        'packages': selected_packages
+    }
     """
     Maximize total priority value of packages loaded within weight constraint.
     
@@ -82,8 +126,29 @@ def optimize_truck_load(packages, weight_limit):
 # ============================================================================
 # PART 3: DRIVER ASSIGNMENT (Interval Scheduling)
 # ============================================================================
+def get_start_time(delivery):
+    return delivery['start']
+def sort_by_start_time(deliveries):
+    return sorted(deliveries, key=get_start_time)
 
 def minimize_drivers(deliveries):
+    sorted_deliveries = sort_by_start_time(deliveries)
+    
+    drivers = []
+    
+    for delivery in sorted_deliveries:
+        assigned = False
+        for driver in drivers:
+            if delivery['start'] >= driver[-1]['end']:
+                driver.append(delivery)
+                assigned = True
+                break
+        if not assigned:
+            drivers.append([delivery])
+    return {
+        'num_drivers': len(drivers),
+        'assignments': drivers
+    }
     """
     Assign deliveries to the minimum number of drivers needed.
     
@@ -297,9 +362,9 @@ if __name__ == "__main__":
     
     # Uncomment these as you complete each part:
     
-    # test_package_prioritization()
-    # test_truck_loading()
-    # test_driver_assignment()
-    # benchmark_scenarios()
+    test_package_prioritization()
+    test_truck_loading()
+    test_driver_assignment()
+    benchmark_scenarios()
     
     print("\n⚠ Uncomment the test functions in the main block to run tests!")
